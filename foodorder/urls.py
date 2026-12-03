@@ -16,7 +16,7 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
-from appfoodorder.views import login,logout_view,order,printable_list,weekly_order,aggregate_report,weekly_aggregate_report,date_range_aggregate_report,daily_menu_report,export_printable_list_excel,survey,admin_week_menu
+from appfoodorder.views import login,logout_view,order,printable_list,weekly_order,aggregate_report,weekly_aggregate_report,date_range_aggregate_report,daily_menu_report,export_printable_list_excel,survey,admin_week_menu,survey_dashboard,plotly_js
 
 
 urlpatterns = [
@@ -28,6 +28,8 @@ urlpatterns = [
     path('weekly-order/', weekly_order, name='weekly_order'),
     path('manage/week-menu/', admin_week_menu, name='admin_week_menu'),
     path('survey/', survey, name='survey'),
+    path('manage/survey-dashboard/', survey_dashboard, name='survey_dashboard'),
+    path('assets/plotly.min.js', plotly_js, name='plotly_js'),
     path('aggregate-report/', aggregate_report, name='aggregate_report'),
     path('weekly-aggregate-report/',weekly_aggregate_report, name='weekly_aggregate_report'),
     path('date-range-aggregate-report/',date_range_aggregate_report, name='date_range_aggregate_report'),

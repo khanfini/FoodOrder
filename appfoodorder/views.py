@@ -489,8 +489,9 @@ class OrderForm(forms.Form):
             self.fields['member'].queryset = Member.objects.none()
 
     member = forms.ModelChoiceField(queryset=Member.objects.none(), label="نام پرسنل")
-    choice_food = forms.ChoiceField(
-        choices=[(1, "منوی غذایی ۱"), (2, "منوی غذایی ۲"), (3, "حضور ندارد")],
+    choice_food = forms.TypedChoiceField(
+        choices=Order.CHOICES,
+        coerce=int,
         label="گزینه غذا"
     )
 
@@ -571,7 +572,7 @@ def order(request):
         form = OrderForm(user=user, data=request.POST)
         if form.is_valid():
             member = form.cleaned_data['member']
-            choice_food = form.cleaned_data['choice_food']  # اینجا 1 یا 2 یا 3 می‌آید
+            choice_food = form.cleaned_data['choice_food']
 
             if not is_order_admin(user) and member.department != user.department:
                 return render(request, 'order.html', {
@@ -586,12 +587,7 @@ def order(request):
                     'upcoming_menus': upcoming_menus,
                 })
 
-            # ذخیره در جدول Order
-            Order.objects.update_or_create(
-                member=member,
-                date=today_greg,
-                defaults={'choice_food': choice_food}
-            )
+            save_order_choice(user, member, today_greg, choice_food, today_greg)
             return redirect('order')
     else:
         form = OrderForm(user=user)
@@ -613,6 +609,7 @@ def order(request):
 
     context = {
         'user': user,
+        'is_admin': is_order_admin(user),
         'departments': departments,
         'members': members_by_department,
         'form': form,
@@ -1002,18 +999,26 @@ def to_gregorian_date(jalali_date):
     return jalali_date.todate()
 
 
-def is_locked_day(order, date, settings_obj):
-    if not settings_obj.lock_menu_after_order:
-        return False
-    if date.weekday() == 5:
-        return False
-    if order is None:
-        return False
-    return order.menu_locked or order.choice_food in (1, 2)
+def is_locked_day(order, date=None, settings_obj=None):
+    """هر سفارش ثبت‌شده (منوی ۱، منوی ۲ یا حضور ندارم) انتخاب منو را قفل می‌کند."""
+    return order is not None
 
 
 def is_order_admin(user):
     return user.is_superuser or user.is_staff
+
+
+def can_change_registered_menu(user, date, today):
+    return date == today and is_order_admin(user)
+
+
+def save_order_choice(user, member, date, choice, today):
+    defaults = {'choice_food': choice, 'menu_locked': True}
+    if choice == 0 or can_change_registered_menu(user, date, today):
+        Order.objects.update_or_create(member=member, date=date, defaults=defaults)
+    else:
+        # ثبت اولیه بدون بازنویسی سفارش موجود، حتی در درخواست‌های هم‌زمان.
+        Order.objects.get_or_create(member=member, date=date, defaults=defaults)
 
 
 def get_member_month_history(member, reference_date=None):
@@ -1081,6 +1086,8 @@ def weekly_order(request):
         return redirect("login")
 
     user = request.user
+    today = jdatetime.date.today()
+    today_greg = today.togregorian()
     settings_obj = get_order_settings()
 
     # دریافت کمپین فعال
@@ -1174,7 +1181,7 @@ def weekly_order(request):
     next_week_dates = []
     if next_campaign:
         next_menu_dict = get_campaign_menu_dict(next_campaign)
-        next_week_dates = get_week_dates_for_campaign(next_campaign)
+        next_week_dates = [d for d in get_week_dates_for_campaign(next_campaign) if d > today]
 
     # هفته جاری - برای نظرسنجی (تنها اگر نظرسنجی تکمیل نشده)
     survey_data = []
@@ -1205,16 +1212,19 @@ def weekly_order(request):
                 'is_completed': existing_survey is not None,
             })
 
-    # هفته جاری: ادمین می‌تواند انتخاب روزانه کارمند را اصلاح کند.
+    # هفته جاری: روز جاری و روزهای بعد برای همه کاربران نمایش داده می‌شود.
     current_week_data = []
     current_order_dict = {}
-    if is_order_admin(user) and current_week_dates:
-        current_gregorian_dates = [d.togregorian() for d in current_week_dates]
+    if current_week_dates:
+        visible_current_dates = [d for d in current_week_dates if d >= today]
+
+        current_gregorian_dates = [d.togregorian() for d in visible_current_dates]
         current_orders = Order.objects.filter(member=selected_member, date__in=current_gregorian_dates)
         current_order_dict = {o.date: o for o in current_orders}
-        for d in current_week_dates:
+        for d in visible_current_dates:
             menu1, menu2 = current_menu_dict.get(d, ("", ""))
-            existing_order = current_order_dict.get(d.togregorian())
+            greg_date = d.togregorian()
+            existing_order = current_order_dict.get(greg_date)
             current_week_data.append({
                 'date': d,
                 'weekday': get_weekday_name(d.weekday()),
@@ -1224,19 +1234,16 @@ def weekly_order(request):
                 'menu1': menu1 if menu1 else "ثبت نشده",
                 'menu2': menu2 if menu2 else "ثبت نشده",
                 'existing_choice': existing_order.choice_food if existing_order else None,
+                'is_locked': is_locked_day(existing_order) and not can_change_registered_menu(user, greg_date, today_greg),
             })
 
-    if request.method == 'POST' and is_order_admin(user) and request.POST.get('edit_current_week') == '1':
+    if request.method == 'POST' and request.POST.get('edit_current_week') == '1':
         for day_info in current_week_data:
-            date_obj = day_info['date']
             choice_value = request.POST.get(f"current_choice_{day_info['date_str']}")
             if choice_value not in ('0', '1', '2'):
                 continue
-            # ادمین برخلاف کارمند محدود به قفل سفارش نیست و می‌تواند اشتباه را اصلاح کند.
-            Order.objects.update_or_create(
-                member=selected_member,
-                date=date_obj.togregorian(),
-                defaults={'choice_food': int(choice_value), 'menu_locked': True},
+            save_order_choice(
+                user, selected_member, day_info['date'].togregorian(), int(choice_value), today_greg,
             )
         params = []
         if selected_dept_id:
@@ -1269,27 +1276,14 @@ def weekly_order(request):
                 'is_locked': is_locked_day(existing_order, d, settings_obj),
             })
 
-    # پردازش POST ثبت سفارش برای هفته بعد (اصلاح هفته جاری توسط ادمین جداگانه است)
+    # پردازش POST ثبت سفارش برای هفته بعد
     if request.method == 'POST' and next_campaign and request.POST.get('submit_next_week') == '1':
         for day_info in next_week_data:
-            date_obj = day_info['date']
-            choice_key = f'choice_{date_obj.strftime("%Y%m%d")}'
-            choice_value = request.POST.get(choice_key)
-            if choice_value is None or not choice_value.isdigit():
+            choice_value = request.POST.get(f"choice_{day_info['date_str']}")
+            if choice_value not in ('0', '1', '2'):
                 continue
-            choice_int = int(choice_value)
-            existing_order = next_order_dict.get(date_obj.togregorian())
-            locked = is_locked_day(existing_order, date_obj, settings_obj)
-            if locked and choice_int != 0:
-                continue
-            greg_date = to_gregorian_date(date_obj)
-            Order.objects.update_or_create(
-                member=selected_member,
-                date=greg_date,
-                defaults={
-                    'choice_food': choice_int,
-                    'menu_locked': locked or choice_int in (1, 2),
-                }
+            save_order_choice(
+                user, selected_member, day_info['date'].togregorian(), int(choice_value), today_greg,
             )
         # حفظ پارامترهای selector برای ادمین
         params = []
@@ -1387,6 +1381,33 @@ def admin_week_menu(request):
         'menu_file': os.path.basename(menu_path),
         'saved': request.GET.get('saved') == '1',
     })
+
+
+def survey_dashboard(request):
+    """داشبورد «در یک نگاه» نظرسنجی غذا و امتیاز کترینگ‌ها؛ فقط برای مدیر."""
+    if not request.user.is_authenticated:
+        return redirect("login")
+    if not is_order_admin(request.user):
+        return redirect("weekly_order")
+
+    from .survey_dashboard import build_dashboard
+
+    catering_id = request.GET.get('catering')
+    catering_id = int(catering_id) if catering_id and catering_id.isdigit() else None
+    context = build_dashboard(catering_id)
+    context['today_display'] = jdatetime.date.today().strftime("%Y/%m/%d")
+    return render(request, 'survey_dashboard.html', context)
+
+
+def plotly_js(request):
+    """فایل Plotly.js از بسته نصب‌شده پایتون؛ بدون نیاز به اینترنت یا CDN."""
+    from django.http import FileResponse
+    import plotly
+
+    path = os.path.join(os.path.dirname(plotly.__file__), 'package_data', 'plotly.min.js')
+    response = FileResponse(open(path, 'rb'), content_type='application/javascript')
+    response['Cache-Control'] = 'public, max-age=604800'
+    return response
 
 
 def aggregate_report(request):

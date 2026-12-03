@@ -766,7 +766,7 @@
     {% endif %}
 
     {% if orders_saved %}
-    <div class="message">سفارش‌های روزانه {{ selected_member.name }} در هفته جاری با موفقیت اصلاح شد.</div>
+    <div class="message">سفارش‌های روزانه {{ selected_member.name }} در هفته جاری با موفقیت ثبت شد.</div>
     {% endif %}
 
     <!-- Selector Bar (Admin only) -->
@@ -924,17 +924,21 @@
     </div>
     {% endif %}
 
-    {% if is_admin and current_week_data %}
+    {% if current_week_data %}
     <div class="section">
         <div class="section-title">
             <span class="section-title-icon">✏️</span>
-            اصلاح سفارش روزانه هفته جاری
+            ثبت سفارش روز جاری و روزهای باقی‌مانده هفته
             <span style="font-size: 0.7rem; font-weight: 400; color: #64748b; margin-right: 8px;">
                 ({{ selected_member.name }})
             </span>
         </div>
-        <div class="info-note">
-            🔧 &nbsp;به‌عنوان مدیر می‌توانید انتخاب هر روز را به منوی ۱، منوی ۲ یا «حضور ندارم» تغییر دهید؛ حتی اگر سفارش قبلاً ثبت و قفل شده باشد.
+        <div class="selection-warning">
+            {% if is_admin %}
+            تغییر منوی سفارش ثبت‌شده فقط برای امروز امکان‌پذیر است. برای سفارش‌های ثبت‌شدهٔ روزهای بعد، فقط «حضور ندارم» قابل انتخاب است.
+            {% else %}
+            برای روزی که سفارش ثبت شده، گزینهٔ غذا قابل تغییر نیست و فقط «حضور ندارم» قابل انتخاب است.
+            {% endif %}
         </div>
         <form method="post">
             {% csrf_token %}
@@ -952,7 +956,8 @@
                         <div class="order-choices has-two">
                             <input type="radio" class="order-choice-menu1"
                                    name="current_choice_{{ day.date_str }}" id="current_m1_{{ day.date_str }}" value="1"
-                                   {% if day.existing_choice == 1 %}checked{% endif %}>
+                                   {% if day.existing_choice == 1 %}checked{% endif %}
+                                   {% if day.is_locked %}disabled{% endif %}>
                             <label class="order-choice-label" for="current_m1_{{ day.date_str }}">
                                 <span class="choice-icon">🥘</span>
                                 <span class="choice-name">{{ day.menu1 }}</span>
@@ -961,7 +966,8 @@
 
                             <input type="radio" class="order-choice-menu2"
                                    name="current_choice_{{ day.date_str }}" id="current_m2_{{ day.date_str }}" value="2"
-                                   {% if day.existing_choice == 2 %}checked{% endif %}>
+                                   {% if day.existing_choice == 2 %}checked{% endif %}
+                                   {% if day.is_locked %}disabled{% endif %}>
                             <label class="order-choice-label" for="current_m2_{{ day.date_str }}">
                                 <span class="choice-icon">🍛</span>
                                 <span class="choice-name">{{ day.menu2 }}</span>
@@ -983,8 +989,8 @@
                 {% endfor %}
             </div>
             <div class="submit-area">
-                <span class="submit-info">اصلاح سفارش روزانه برای <strong>{{ selected_member.name }}</strong></span>
-                <button type="submit" class="btn-submit">💾 ذخیره اصلاحات هفته جاری</button>
+                <span class="submit-info">ثبت سفارش روزانه برای <strong>{{ selected_member.name }}</strong></span>
+                <button type="submit" class="btn-submit">💾 ذخیره سفارش‌های هفته جاری</button>
             </div>
         </form>
     </div>
@@ -1172,6 +1178,7 @@
     <div class="reports-section">
         <div class="reports-title">گزارش‌های مدیریتی</div>
         <div class="reports-grid">
+            <a href="{% url 'survey_dashboard' %}" class="report-btn" target="_blank">📈 داشبورد نظرسنجی در یک نگاه</a>
             <a href="{% url 'admin_week_menu' %}" class="report-btn">📝 مشاهده و ویرایش منوی هفته جاری</a>
             <a href="{% url 'printable_list' %}" class="report-btn" target="_blank">🖨️ لیست تفصیلی امروز</a>
             <a href="{% url 'aggregate_report' %}" class="report-btn" target="_blank">📊 گزارش تجمیعی امروز</a>
