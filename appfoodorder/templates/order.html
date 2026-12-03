@@ -369,7 +369,10 @@
         </div>
 
         <div class="form-section">
-            <h2>ثبت سفارش جدید</h2>
+            <h2>{% if is_admin %}ثبت یا تغییر سفارش امروز{% else %}ثبت سفارش امروز{% endif %}</h2>
+            {% if not is_admin %}
+                <p>اگر سفارش امروز ثبت شده باشد، فقط می‌توانید آن را به «حضور ندارد» تغییر دهید.</p>
+            {% endif %}
             <form method="post">
                 {% csrf_token %}
                 <label for="id_member">👤 انتخاب کارمند:</label>

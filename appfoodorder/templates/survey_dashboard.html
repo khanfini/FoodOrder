@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>جام غذای سازمان · مسابقه کترینگ‌ها</title>
+    <script src="{% url 'plotly_js' %}"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        :root { --ink:#0f172a; --muted:#64748b; --line:#e6ebf2; --good:#10b981; --mid:#f59e0b; --bad:#ef4444; }
+        body { font-family:"Vazir","Vazirmatn","Tahoma",sans-serif; background:#0b1020; color:var(--ink); min-height:100vh; }
+        .wrap { max-width:1320px; margin:0 auto; padding:22px 16px 60px; }
+
+        /* ── Hero / stadium ── */
+        .stadium {
+            background: radial-gradient(1000px 500px at 80% -20%, #312e81 0%, transparent 60%),
+                        radial-gradient(800px 400px at 0% 0%, #0c4a6e 0%, transparent 55%), #0b1020;
+            color:#fff; border-radius:26px; padding:28px 30px; position:relative; overflow:hidden;
+            box-shadow:0 24px 60px -24px rgba(0,0,0,.7); margin-bottom:22px;
+        }
+        .stadium::before {
+            content:""; position:absolute; inset:0;
+            background-image:radial-gradient(rgba(255,255,255,.35) 1px, transparent 1px);
+            background-size:26px 26px; opacity:.12; animation:drift 30s linear infinite;
+        }
+        @keyframes drift { to { background-position:260px 0; } }
+        .hero-top { display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; align-items:center; position:relative; }
+        .league { font-size:.75rem; letter-spacing:.06em; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.2); padding:5px 12px; border-radius:99px; display:inline-block; margin-bottom:10px; }
+        .stadium h1 { font-size:1.75rem; font-weight:900; }
+        .stadium .sub { opacity:.75; font-size:.85rem; margin-top:8px; line-height:1.9; }
+        .hero-actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+        .hero-actions select, .hero-actions a {
+            background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.25); color:#fff;
+            border-radius:12px; padding:9px 14px; font-family:inherit; font-size:.85rem; text-decoration:none;
+        }
+        .hero-actions select option { color:var(--ink); }
+        .stat-strip { display:flex; gap:26px; flex-wrap:wrap; margin-top:20px; position:relative; }
+        .stat-strip .s { font-size:.8rem; opacity:.8; }
+        .stat-strip b { display:block; font-size:1.4rem; opacity:1; }
+
+        /* ── Podium ── */
+        .podium { display:flex; justify-content:center; align-items:flex-end; gap:14px; margin-top:26px; position:relative; }
+        .pstep { flex:1; max-width:230px; text-align:center; }
+        .pstep .pcard { background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.16); border-radius:18px 18px 0 0; padding:16px 12px; backdrop-filter:blur(4px); }
+        .pstep .medal { font-size:2rem; }
+        .pstep .pname { font-weight:800; margin-top:8px; font-size:1rem; }
+        .pstep .pscore { font-size:2rem; font-weight:900; margin-top:4px; }
+        .pstep .pmeta { font-size:.72rem; opacity:.75; margin-top:6px; line-height:1.8; }
+        .pstep .base { border-radius:8px 8px 0 0; margin-top:12px; display:flex; align-items:center; justify-content:center; font-weight:900; color:#0b1020; font-size:1.5rem; }
+        .pstep.first .pcard { border-color:#fbbf24; box-shadow:0 0 40px -6px rgba(251,191,36,.45); }
+        .pstep.first .pscore { color:#fbbf24; }
+        .crown { font-size:2.4rem; display:inline-block; animation:bob 2.4s ease-in-out infinite; }
+        @keyframes bob { 50% { transform:translateY(-8px) rotate(-6deg); } }
+        .confetti { position:absolute; width:9px; height:14px; top:-10px; border-radius:2px; opacity:0; animation:fall 5s linear infinite; }
+        @keyframes fall { 0% { transform:translateY(-20px) rotate(0); opacity:0; } 10% { opacity:.9; } 100% { transform:translateY(420px) rotate(540deg); opacity:0; } }
+
+        /* ── Sections ── */
+        .section { background:#fff; border-radius:22px; padding:22px 24px; margin-bottom:20px; border:1px solid var(--line); }
+        .section.dark { background:#111830; color:#e2e8f0; border-color:#1f2937; }
+        .sec-title { font-size:1.15rem; font-weight:900; display:flex; align-items:center; gap:10px; }
+        .sec-sub { color:var(--muted); font-size:.82rem; margin-top:6px; line-height:1.9; }
+        .dark .sec-sub { color:#94a3b8; }
+        .head-row { display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:16px; }
+
+        /* ── Story timeline ── */
+        .timeline { display:grid; gap:0; margin-top:14px; }
+        .chapter { display:grid; grid-template-columns:52px 1fr; gap:14px; position:relative; padding-bottom:18px; }
+        .chapter:not(:last-child)::after { content:""; position:absolute; right:25px; top:52px; bottom:0; width:2px; background:linear-gradient(#e2e8f0, #eef2ff); }
+        .ch-icon { width:50px; height:50px; border-radius:16px; background:linear-gradient(135deg,#eef2ff,#e0f2fe); display:flex; align-items:center; justify-content:center; font-size:1.5rem; z-index:1; }
+        .ch-title { font-weight:800; font-size:.95rem; }
+        .ch-text { color:#334155; font-size:.88rem; line-height:2; margin-top:5px; }
+
+        /* ── Awards ── */
+        .awards { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin-top:14px; }
+        .award { border-radius:18px; padding:16px; color:#fff; position:relative; overflow:hidden; }
+        .award::after { content:""; position:absolute; left:-30px; bottom:-40px; width:130px; height:130px; border-radius:50%; background:rgba(255,255,255,.14); }
+        .award .a-icon { font-size:1.7rem; }
+        .award .a-title { font-size:.78rem; opacity:.85; margin-top:8px; }
+        .award .a-winner { font-weight:900; font-size:1.05rem; margin-top:6px; line-height:1.7; }
+        .award .a-detail { font-size:.76rem; opacity:.9; margin-top:4px; }
+
+        /* ── Race ── */
+        .race-controls { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+        .rbtn { background:#4f46e5; color:#fff; border:none; border-radius:12px; padding:9px 16px; font-family:inherit; font-size:.85rem; font-weight:700; cursor:pointer; }
+        .rbtn.ghost { background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.2); }
+        #raceRange { accent-color:#4f46e5; width:220px; max-width:100%; }
+        #raceDate { font-weight:800; color:#a5b4fc; }
+        .lanes { display:grid; gap:12px; margin-top:18px; }
+        .lane { display:grid; grid-template-columns:170px 1fr 130px; gap:14px; align-items:center; }
+        .lane .lname { font-weight:800; font-size:.92rem; }
+        .lane .lmeta { font-size:.72rem; color:#94a3b8; margin-top:4px; }
+        .track { position:relative; height:34px; background:repeating-linear-gradient(90deg,#1e293b 0 12px,#243244 12px 24px); border-radius:99px; overflow:visible; }
+        .car { position:absolute; top:50%; left:0; transform:translate(-50%,-50%); display:flex; align-items:center; gap:6px; transition:left 1.1s cubic-bezier(.22,.9,.24,1); white-space:nowrap; }
+        .car .bubble { background:#0b1020; border:1px solid rgba(255,255,255,.2); padding:3px 9px; border-radius:10px; font-size:.75rem; font-weight:800; }
+        .car .emoji { font-size:1.3rem; }
+        .lscore { font-weight:900; font-size:1.35rem; text-align:left; }
+        .lscore small { display:block; font-size:.7rem; color:#94a3b8; font-weight:400; }
+        .ticker { margin-top:18px; background:rgba(99,102,241,.12); border:1px solid rgba(99,102,241,.3); border-radius:14px; padding:12px 16px; font-size:.88rem; line-height:2; min-height:48px; }
+        .finish-note { font-size:.75rem; color:#94a3b8; margin-top:10px; }
+        @media (max-width:760px) { .lane { grid-template-columns:110px 1fr 70px; gap:8px; } .car .bubble { display:none; } }
+
+        /* ── Team cards ── */
+        .teamgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:18px; margin-top:16px; }
+        .team { border:1px solid var(--line); border-radius:20px; overflow:hidden; background:#fff; }
+        .team-head { padding:16px 18px; color:#fff; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+        .team-name { font-weight:900; font-size:1.05rem; }
+        .team-rank { font-size:.75rem; opacity:.85; margin-top:4px; }
+        .team-score { text-align:center; }
+        .team-score b { font-size:1.9rem; }
+        .team-score small { display:block; font-size:.7rem; opacity:.85; }
+        .team-body { padding:16px 18px; }
+        .rowstats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; text-align:center; margin-bottom:14px; }
+        .rowstats div { background:#f8fafc; border-radius:12px; padding:9px 6px; }
+        .rowstats b { display:block; font-size:1rem; }
+        .rowstats span { font-size:.7rem; color:var(--muted); }
+        .meter { height:8px; border-radius:99px; background:#f1f5f9; overflow:hidden; margin:6px 0 12px; }
+        .meter span { display:block; height:100%; border-radius:99px; }
+        .stackbar { display:flex; height:10px; border-radius:99px; overflow:hidden; background:#f1f5f9; margin:6px 0 12px; }
+        .stackbar span { display:block; height:100%; }
+        .kv { display:flex; justify-content:space-between; gap:8px; font-size:.8rem; padding:7px 0; border-bottom:1px dashed #eef2f7; }
+        .kv span { color:var(--muted); }
+        .kv b { font-weight:700; }
+        .lowdata { background:#fffbeb; color:#b45309; border:1px solid #fde68a; font-size:.74rem; border-radius:10px; padding:8px 10px; margin-top:10px; line-height:1.8; }
+        .recommend { margin-top:12px; font-size:.8rem; font-weight:700; padding:10px 12px; border-radius:12px; line-height:1.9; }
+        details.menu { margin-top:14px; border-top:1px solid var(--line); padding-top:12px; }
+        details.menu summary { cursor:pointer; font-weight:800; font-size:.85rem; color:#4f46e5; }
+        .foodrow { margin-top:12px; }
+        .foodrow .f1 { display:flex; justify-content:space-between; gap:8px; font-size:.82rem; font-weight:700; }
+        .foodrow .f2 { display:flex; justify-content:space-between; gap:8px; font-size:.72rem; color:var(--muted); margin-top:4px; }
+
+        /* ── Participation board ── */
+        table.board { width:100%; border-collapse:collapse; margin-top:12px; }
+        table.board th { text-align:right; font-size:.78rem; color:var(--muted); padding:10px 12px; border-bottom:2px solid var(--line); white-space:nowrap; }
+        table.board td { padding:12px; border-bottom:1px solid #f1f5f9; font-size:.85rem; vertical-align:middle; }
+        table.board tr.group td { background:#f8fafc; font-weight:900; }
+        .pbar { min-width:130px; }
+        .pbar .meter { margin:4px 0 0; }
+        .tablewrap { overflow-x:auto; }
+        .badge { display:inline-block; border-radius:8px; padding:3px 8px; font-size:.72rem; font-weight:800; color:#fff; }
+
+        /* ── Details ── */
+        details.details { background:#fff; border:1px solid var(--line); border-radius:22px; padding:18px 22px; margin-bottom:20px; }
+        details.details > summary { cursor:pointer; font-weight:900; font-size:1rem; }
+        .grid { display:grid; gap:18px; margin-top:18px; }
+        .g2 { grid-template-columns:1fr 1fr; }
+        .g2b { grid-template-columns:1.5fr 1fr; }
+        @media (max-width:980px) { .g2,.g2b { grid-template-columns:1fr; } }
+        .panel { border:1px solid var(--line); border-radius:18px; padding:16px; min-width:0; }
+        .panel h3 { font-size:.95rem; margin-bottom:6px; }
+        .panel .hint { color:var(--muted); font-size:.74rem; line-height:1.8; }
+        .empty { background:#fff; border-radius:22px; padding:60px 20px; text-align:center; color:var(--muted); }
+        .footnote { color:#94a3b8; font-size:.74rem; line-height:2; text-align:center; margin-top:10px; }
+        .foodlist { list-style:none; display:grid; gap:8px; margin-top:10px; }
+        .foodlist li { display:grid; grid-template-columns:28px 1fr auto; gap:10px; align-items:center; background:#f8fafc; border-radius:12px; padding:9px 10px; }
+        .foodlist .n { font-weight:700; font-size:.85rem; }
+        .foodlist .s { color:var(--muted); font-size:.72rem; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+
+{% if has_data %}
+<div class="stadium">
+    {% for i in '123456789012' %}
+    <span class="confetti" style="left:{{ forloop.counter }}%; background:{{ teams.0.color }}; animation-delay:{{ forloop.counter0 }}s"></span>
+    {% endfor %}
+    <div class="hero-top">
+        <div>
+            <span class="league">🏟️ جام غذای سازمان · {{ today_display }}</span>
+            <h1>مسابقه کترینگ‌ها</h1>
+            <div class="sub">هر رأی همکاران، یک امتیاز برای تیم محبوبشان.<br>بر اساس {{ kpi.votes }} رأی واقعی در {{ kpi.foods }} غذا و {{ kpi.caterings }} کترینگ.</div>
+        </div>
+        <form method="get" class="hero-actions">
+            <select name="catering" onchange="this.form.submit()">
+                <option value="">همه کترینگ‌ها</option>
+                {% for c in caterings_filter %}
+                <option value="{{ c.id }}" {% if selected_catering == c.id %}selected{% endif %}>{{ c.name }}</option>
+                {% endfor %}
+            </select>
+            <a href="{% url 'weekly_order' %}">↩ بازگشت</a>
+        </form>
+    </div>
+
+    <div class="stat-strip">
+        <div class="s"><b>{{ kpi.overall }}</b>شاخص رضایت کل (سطح {{ kpi.overall_grade.label }})</div>
+        <div class="s"><b>{{ kpi.good_pct }}٪</b>آرای «خوب»</div>
+        <div class="s"><b>{{ kpi.bad_pct }}٪</b>آرای «ضعیف»</div>
+        <div class="s"><b>{{ participation.rate }}٪</b>مشارکت کل ({{ participation.surveys }} از {{ participation.eligible }} غذای سرو‌شده)</div>
+        {% if leader_gap is not None %}<div class="s"><b>{{ leader_gap }}</b>فاصله صدر با نفر دوم</div>{% endif %}
+    </div>
+
+    <!-- Podium -->
+    <div class="podium">
+        {% for t in podium %}
+        <div class="pstep {% if t.rank == 1 %}first{% endif %}">
+            <div class="pcard">
+                {% if t.rank == 1 %}<span class="crown">👑</span>{% endif %}
+                <div class="medal">{% if t.rank == 1 %}🥇{% elif t.rank == 2 %}🥈{% else %}🥉{% endif %}</div>
+                <div class="pname">{{ t.name }}</div>
+                <div class="pscore" style="{% if t.rank != 1 %}color:{{ t.color }}{% endif %}">{{ t.score }}</div>
+                <div class="pmeta">سطح {{ t.grade.label }} · {{ t.votes }} رأی<br>بهترین غذا: {{ t.best_food }} ({{ t.best_score }})</div>
+            </div>
+            <div class="base" style="height:{% if t.rank == 1 %}70px{% elif t.rank == 2 %}46px{% else %}32px{% endif %}; background:{{ t.color }}">{{ t.rank }}</div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Story -->
+<div class="section">
+    <div class="head-row"><div><div class="sec-title">📖 داستان مسابقه تا امروز</div>
+        <div class="sec-sub">روایت خودکار بر اساس آرای ثبت‌شده همکاران</div></div></div>
+    <div class="timeline">
+        {% for ch in story %}
+        <div class="chapter">
+            <div class="ch-icon">{{ ch.icon }}</div>
+            <div><div class="ch-title">{{ ch.title }}</div><div class="ch-text">{{ ch.text }}</div></div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Awards -->
+<div class="section">
+    <div class="sec-title">🎖️ جایزه‌های این فصل</div>
+    <div class="awards">
+        {% for a in awards %}
+        <div class="award" style="background:linear-gradient(135deg, {{ a.color }}, {{ a.color }}bb)">
+            <div class="a-icon">{{ a.icon }}</div>
+            <div class="a-title">{{ a.title }}</div>
+            <div class="a-winner">{{ a.winner }}</div>
+            <div class="a-detail">{{ a.detail }}</div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Animated race -->
+<div class="section dark">
+    <div class="head-row">
+        <div>
+            <div class="sec-title">🏁 پیست مسابقه · بازپخش روزبه‌روز</div>
+            <div class="sec-sub">امتیاز تجمعی هر کترینگ از ابتدای مسابقه تا آن روز. دکمه پخش را بزنید تا رقابت از روز اول شبیه‌سازی شود.</div>
+        </div>
+        <div class="race-controls">
+            <button class="rbtn" id="playBtn" type="button">▶ پخش مسابقه</button>
+            <button class="rbtn ghost" id="endBtn" type="button">⏭ وضعیت نهایی</button>
+            <input type="range" id="raceRange" min="0" max="0" value="0">
+            <span id="raceDate"></span>
+        </div>
+    </div>
+    <div class="lanes" id="lanes"></div>
+    <div class="ticker" id="ticker">🎙️ گزارشگر: آماده پخش مسابقه هستیم…</div>
+    <div class="finish-note">امتیازها از ۱۰۰ است و با تعداد رأی تعدیل می‌شود؛ تیمی که تازه وارد شود از میانگین کل شروع می‌کند.</div>
+</div>
+
+<!-- Teams -->
+<div class="section">
+    <div class="head-row"><div><div class="sec-title">🏢 کارنامه تیم‌ها</div>
+        <div class="sec-sub">امتیاز، بهترین و ضعیف‌ترین غذا و درصد مشارکت هر کترینگ — روی «غذاهای این تیم» کلیک کنید.</div></div></div>
+    <div class="teamgrid">
+        {% for t in teams %}
+        <div class="team">
+            <div class="team-head" style="background:linear-gradient(120deg, {{ t.color }}, {{ t.color }}cc)">
+                <div>
+                    <div class="team-name">{{ t.icon }} {{ t.name }}</div>
+                    <div class="team-rank">رتبه {{ t.rank }} از {{ teams|length }} · {{ t.votes }} رأی</div>
+                </div>
+                <div class="team-score"><b>{{ t.score }}</b><small>سطح {{ t.grade.label }} ({{ t.grade.letter }})</small></div>
+            </div>
+            <div class="team-body">
+                <div class="rowstats">
+                    <div><b style="color:var(--good)">{{ t.good }}٪</b><span>خوب</span></div>
+                    <div><b style="color:var(--mid)">{{ t.average }}٪</b><span>متوسط</span></div>
+                    <div><b style="color:var(--bad)">{{ t.bad }}٪</b><span>ضعیف</span></div>
+                </div>
+                <div class="stackbar">
+                    <span style="width:{{ t.good }}%; background:var(--good)"></span>
+                    <span style="width:{{ t.average }}%; background:var(--mid)"></span>
+                    <span style="width:{{ t.bad }}%; background:var(--bad)"></span>
+                </div>
+                <div class="kv"><span>📣 مشارکت در نظرسنجی</span><b>{{ t.participation.rate }}٪ ({{ t.participation.rated }} نظر از {{ t.participation.served }} غذای سرو‌شده)</b></div>
+                <div class="meter"><span style="width:{{ t.participation.rate }}%; background:{{ t.color }}"></span></div>
+                <div class="kv"><span>🌟 بهترین غذا</span><b>{{ t.best_food }} · {{ t.best_score }}</b></div>
+                {% if t.worst_food %}<div class="kv"><span>⚠️ کم‌امتیازترین غذا</span><b>{{ t.worst_food }} · {{ t.worst_score }}</b></div>{% endif %}
+                {% if t.low_data %}<div class="lowdata">⚠️ آمار این تیم بر اساس {{ t.votes }} رأی است و هنوز کم؛ رتبه ممکن است با رأی‌های بعدی تغییر کند.</div>{% endif %}
+                <div class="recommend" style="background:{{ t.grade.color }}14; color:{{ t.grade.color }}">✔ {{ t.recommendation }}</div>
+
+                <details class="menu">
+                    <summary>🍽️ غذاهای این تیم و مشارکت هر غذا ({{ t.menu|length }})</summary>
+                    {% for f in t.menu %}
+                    <div class="foodrow">
+                        <div class="f1"><span>{{ f.food }}</span><span style="color:{{ f.grade.color }}">{{ f.score }}</span></div>
+                        <div class="meter"><span style="width:{{ f.score }}%; background:{{ f.grade.color }}"></span></div>
+                        <div class="f2">
+                            <span>{{ f.votes }} رأی · خوب {{ f.good|floatformat:0 }}٪ · ضعیف {{ f.bad|floatformat:0 }}٪</span>
+                            <span>مشارکت {{ f.rate }}٪ از {{ f.served }} سفارش</span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </details>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Participation board -->
+<div class="section">
+    <div class="head-row"><div><div class="sec-title">📣 جدول مشارکت: هر کترینگ و هر غذا</div>
+        <div class="sec-sub">مشارکت یعنی چند درصد از غذاهایی که سرو شده، نظرسنجی هم گرفته‌اند.</div></div></div>
+    <div class="tablewrap">
+        <table class="board">
+            <thead><tr><th>کترینگ / غذا</th><th>امتیاز</th><th>تعداد نظر</th><th>غذای سرو‌شده</th><th>درصد مشارکت</th></tr></thead>
+            <tbody>
+            {% for t in teams %}
+                <tr class="group">
+                    <td><span class="badge" style="background:{{ t.color }}">{{ t.rank }}</span> {{ t.name }}</td>
+                    <td><b>{{ t.score }}</b></td>
+                    <td>{{ t.participation.rated }}</td>
+                    <td>{{ t.participation.served }}</td>
+                    <td class="pbar"><b>{{ t.participation.rate }}٪</b><div class="meter"><span style="width:{{ t.participation.rate }}%; background:{{ t.color }}"></span></div></td>
+                </tr>
+                {% for f in t.menu %}
+                <tr>
+                    <td style="padding-right:34px">{{ f.food }}</td>
+                    <td style="color:{{ f.grade.color }}; font-weight:700">{{ f.score }}</td>
+                    <td>{{ f.votes }}</td>
+                    <td>{{ f.served }}</td>
+                    <td class="pbar">{{ f.rate }}٪<div class="meter"><span style="width:{{ f.rate }}%; background:{{ f.grade.color }}"></span></div></td>
+                </tr>
+                {% endfor %}
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Details -->
+<details class="details">
+    <summary>🔬 جزئیات و نمودارهای تحلیلی (برای تحلیل عمیق‌تر)</summary>
+
+    <div class="grid g2b">
+        <div class="panel"><h3>🏢 امتیاز نهایی کترینگ‌ها</h3>{{ charts.gauges|safe }}</div>
+        <div class="panel"><h3>ترکیب کلی آرا</h3>{{ charts.donut|safe }}</div>
+    </div>
+    <div class="grid g2">
+        <div class="panel">
+            <h3>🥇 محبوب‌ترین غذاها</h3>
+            <ul class="foodlist">
+                {% for f in top_foods %}
+                <li><span class="badge" style="background:#10b981">{{ forloop.counter }}</span>
+                    <div><div class="n">{{ f.food }}</div><div class="s">{{ f.catering }} · {{ f.votes }} رأی</div></div>
+                    <b style="color:#059669">{{ f.adjusted|floatformat:0 }}</b></li>
+                {% endfor %}
+            </ul>
+        </div>
+        <div class="panel">
+            <h3>⚠️ غذاهای نیازمند بازنگری</h3>
+            {% if bottom_foods %}
+            <ul class="foodlist">
+                {% for f in bottom_foods %}
+                <li><span class="badge" style="background:#ef4444">{{ forloop.counter }}</span>
+                    <div><div class="n">{{ f.food }}</div><div class="s">{{ f.catering }} · ضعیف {{ f.bad|floatformat:0 }}٪</div></div>
+                    <b style="color:#dc2626">{{ f.adjusted|floatformat:0 }}</b></li>
+                {% endfor %}
+            </ul>
+            {% else %}<p class="hint">تعداد غذاها برای جداسازی فهرست ضعیف کافی نیست.</p>{% endif %}
+        </div>
+    </div>
+    <div class="panel" style="margin-top:18px"><h3>🍽️ امتیاز هر غذا</h3>{{ charts.food_ranking|safe }}</div>
+    <div class="grid g2b">
+        <div class="panel"><h3>🎯 ماتریس محبوبیت و کیفیت غذاها</h3>
+            <p class="hint">بالا-راست: ستاره‌ها · پایین-راست: پرسفارش ولی ضعیف</p>{{ charts.food_matrix|safe }}</div>
+        <div class="panel"><h3>📊 توزیع آرای هر کترینگ</h3>{{ charts.distribution|safe }}</div>
+    </div>
+    <div class="panel" style="margin-top:18px"><h3>📉 روند روزانه رضایت</h3>{{ charts.trend|safe }}</div>
+    <div class="grid g2">
+        <div class="panel"><h3>⚖️ مقایسه منوی ۱ و منوی ۲</h3>{{ charts.menu_compare|safe }}</div>
+        <div class="panel"><h3>📅 رضایت بر حسب روز هفته</h3>{{ charts.weekday|safe }}</div>
+    </div>
+    {% if charts.department %}
+    <div class="panel" style="margin-top:18px"><h3>🏬 نقشه حرارتی رضایت دپارتمان‌ها از کترینگ‌ها</h3>{{ charts.department|safe }}</div>
+    {% endif %}
+    <div class="panel" style="margin-top:18px">
+        <h3>💡 تحلیل خودکار قبلی</h3>
+        <ul style="display:grid; gap:8px; margin-top:10px">
+            {% for item in insights %}<li style="background:#f8fafc; border-radius:10px; padding:10px 12px; font-size:.85rem; line-height:1.9">{{ item }}</li>{% endfor %}
+        </ul>
+    </div>
+</details>
+
+{% else %}
+<div class="section" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px">
+    <div class="sec-title">🏟️ جام غذای سازمان</div>
+    <a href="{% url 'weekly_order' %}" style="color:#4f46e5">↩ بازگشت</a>
+</div>
+<div class="empty"><div style="font-size:3rem">🗳️</div><h3>هنوز نظری ثبت نشده است</h3>
+    <p>پس از ثبت نظرسنجی توسط کارکنان، مسابقه کترینگ‌ها و تحلیل‌ها در این صفحه نمایش داده می‌شود.</p></div>
+{% endif %}
+
+<p class="footnote">
+    روش محاسبه: هر رأی «خوب» ۱۰۰، «متوسط» ۵۰ و «ضعیف» ۰ امتیاز دارد و امتیاز با تعداد رأی (میانگین بیزی) تعدیل می‌شود تا تیم‌های کم‌رأی رتبه غیرواقعی نگیرند.<br>
+    مشارکت = تعداد نظرسنجی ÷ غذای سرو‌شده (سفارش‌های منوی ۱ و ۲ در روزهای منوی هر کمپین تا امروز). سطح‌ها: A عالی (۸۵+)، B خوب (۷۰+)، C متوسط (۵۵+)، D ضعیف (۴۰+)، E بحرانی.
+</p>
+</div>
+
+{% if has_data %}
+{{ race_json|json_script:"race-data" }}
+<script>
+(function () {
+    const race = JSON.parse(document.getElementById('race-data').textContent);
+    const frames = race.frames;
+    if (!frames.length) return;
+    const teams = race.teams;
+    const icons = ['🏎️', '🚀', '🏍️', '🚲', '🛵', '🚙', '🚤', '🛴'];
+    const lanes = document.getElementById('lanes');
+    const ticker = document.getElementById('ticker');
+    const range = document.getElementById('raceRange');
+    const dateEl = document.getElementById('raceDate');
+    const playBtn = document.getElementById('playBtn');
+    let idx = frames.length - 1;
+    let timer = null;
+    range.max = frames.length - 1;
+
+    lanes.innerHTML = teams.map((t, i) => `
+        <div class="lane">
+            <div><div class="lname" style="color:${t.color}">${t.name}</div>
+                <div class="lmeta" id="meta-${i}"></div></div>
+            <div class="track"><div class="car" id="car-${i}">
+                <span class="bubble" id="bubble-${i}"></span><span class="emoji">${icons[i % icons.length]}</span>
+            </div></div>
+            <div class="lscore" id="score-${i}"></div>
+        </div>`).join('');
+
+    function render(i, animate) {
+        idx = i;
+        const f = frames[i];
+        const sorted = teams.slice().sort((a, b) => (f.scores[b.name] ?? -1) - (f.scores[a.name] ?? -1));
+        teams.forEach((t, k) => {
+            const score = f.scores[t.name];
+            const car = document.getElementById('car-' + k);
+            car.style.transition = animate ? '' : 'none';
+            car.style.left = score === null ? '0%' : Math.max(2, score) + '%';
+            if (!animate) requestAnimationFrame(() => { car.style.transition = ''; });
+            document.getElementById('bubble-' + k).textContent = score === null ? 'هنوز وارد نشده' : score;
+            const rank = sorted.findIndex(s => s.name === t.name) + 1;
+            const medal = score !== null && rank === 1 ? '🥇 ' : rank === 2 ? '🥈 ' : rank === 3 ? '🥉 ' : '';
+            document.getElementById('score-' + k).innerHTML =
+                (score === null ? '—' : medal + score) + `<small>${f.votes[t.name]} رأی</small>`;
+            document.getElementById('meta-' + k).textContent = score === null ? 'خارج از پیست' : 'رتبه ' + rank;
+        });
+        dateEl.textContent = f.label + ' · ' + f.day_votes + ' رأی (میانگین روز ' + f.day_score + ')';
+        range.value = i;
+        ticker.textContent = f.events.length ? '🎙️ ' + f.events.join(' ') :
+            '🎙️ روز ' + f.label + ': ' + f.day_votes + ' رأی ثبت شد؛ صدرنشین «' + (f.leader || '—') + '» است.';
+    }
+
+    function stop() { if (timer) { clearInterval(timer); timer = null; playBtn.textContent = '▶ پخش مسابقه'; } }
+    playBtn.addEventListener('click', () => {
+        if (timer) { stop(); return; }
+        if (idx >= frames.length - 1) render(0, false);
+        playBtn.textContent = '⏸ توقف';
+        timer = setInterval(() => {
+            if (idx >= frames.length - 1) { stop(); return; }
+            render(idx + 1, true);
+        }, 1600);
+    });
+    document.getElementById('endBtn').addEventListener('click', () => { stop(); render(frames.length - 1, true); });
+    range.addEventListener('input', e => { stop(); render(Number(e.target.value), false); });
+
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    render(0, false);
+    if (!reduced && frames.length > 1) {
+        // پخش خودکار هنگام ورود به صفحه برای حس مسابقه
+        setTimeout(() => { if (idx === 0) playBtn.click(); }, 900);
+    }
+})();
+</script>
+{% endif %}
+</body>
+</html>
