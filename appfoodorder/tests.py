@@ -183,6 +183,43 @@ class WeeklyOrderTests(TestCase):
         self.assertTrue(is_locked_day(order, thursday, settings_obj))
 
 
+class ActiveCampaignTests(TestCase):
+    def setUp(self):
+        self.catering = Catering.objects.create(name='کترینگ')
+        self.today = jdatetime.date.today()
+
+    def make_campaign(self, week, db_start, db_end):
+        return Campaign.objects.create(
+            catering=self.catering, week_number=week,
+            start_date=db_start.togregorian(), end_date=db_end.togregorian(),
+        )
+
+    def test_menu_file_dates_override_stale_campaign_dates(self):
+        # مانند داده واقعی: امروز در فایل منو هست، ولی شروع کمپین در دیتابیس فرداست.
+        from .views import get_active_campaign
+
+        previous = self.make_campaign(1, self.today - timedelta(days=7), self.today - timedelta(days=2))
+        current = self.make_campaign(2, self.today + timedelta(days=1), self.today + timedelta(days=6))
+        menus = {
+            previous.id: {self.today - timedelta(days=7): ('a', 'b')},
+            current.id: {self.today + timedelta(days=i): ('a', 'b') for i in range(6)},
+        }
+        with patch('appfoodorder.views.get_campaign_menu_dict', side_effect=lambda c: menus[c.id]):
+            self.assertEqual(get_active_campaign(), current)
+
+    def test_day_without_menu_uses_campaign_of_same_week(self):
+        from .views import get_active_campaign
+
+        week_start = self.today - timedelta(days=self.today.weekday())
+        campaign = self.make_campaign(1, week_start, week_start + timedelta(days=5))
+        menu = {week_start + timedelta(days=i): ('a', 'b') for i in range(6)}
+        friday = week_start + timedelta(days=6)
+        with patch('appfoodorder.views.get_campaign_menu_dict', return_value=menu), patch(
+            'appfoodorder.views.jdatetime.date.today', return_value=friday,
+        ):
+            self.assertEqual(get_active_campaign(), campaign)
+
+
 class DailyOrderFormTests(TestCase):
     def test_absent_choice_uses_order_model_value(self):
         from .views import OrderForm
@@ -247,19 +284,32 @@ class SurveyDashboardTests(TestCase):
         self.assertEqual(ctx['kpi']['votes'], 6)
         self.assertIn('gauges', ctx['charts'])
 
-    def test_admin_only(self):
+    def test_dashboard_available_to_all_authenticated_users(self):
+        no_department = CustomUser.objects.create_user(username='no-department')
         with patch('appfoodorder.views.get_campaign_menu_dict', return_value=self.menu):
-            self.client.force_login(self.regular)
-            self.assertEqual(self.client.get(reverse('survey_dashboard')).status_code, 302)
-            self.client.force_login(self.admin)
-            response = self.client.get(reverse('survey_dashboard'))
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'کترینگ الف')
+            for user in (self.regular, self.admin, no_department):
+                with self.subTest(user=user.username):
+                    self.client.force_login(user)
+                    response = self.client.get(reverse('survey_dashboard'))
+                    self.assertEqual(response.status_code, 200)
+                    self.assertContains(response, 'نبض طعم‌ها')
+                    self.assertContains(response, 'کترینگ الف')
+
+    def test_dashboard_requires_login(self):
+        self.assertRedirects(self.client.get(reverse('survey_dashboard')), reverse('login'),
+                             fetch_redirect_response=False)
+
+    def test_campaign_header_links_dashboard_before_member_selection(self):
+        self.client.force_login(self.regular)
+        response = self.client.get(reverse('weekly_order'))
+        self.assertContains(response, f'href="{reverse("survey_dashboard")}" class="taste-pulse-link"')
+        self.assertContains(response, 'ببین کدام کترینگ محبوب‌تر است')
 
     def test_empty_dashboard(self):
         from .models import Survey
 
         Survey.objects.all().delete()
-        self.client.force_login(self.admin)
+        self.client.force_login(self.regular)
         response = self.client.get(reverse('survey_dashboard'))
+        self.assertContains(response, 'نبض طعم‌ها')
         self.assertContains(response, 'هنوز نظری ثبت نشده است')

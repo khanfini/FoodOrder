@@ -58,7 +58,30 @@
         .header-actions {
             display: flex;
             align-items: center;
+            flex-wrap: wrap;
             gap: 10px;
+        }
+        .taste-pulse-link {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            border: 2px solid #fbbf24;
+            border-radius: 14px;
+            background: #fef3c7;
+            color: #422006;
+            text-decoration: none;
+            line-height: 1.8;
+        }
+        .taste-pulse-link strong { display: block; font-size: 1rem; }
+        .taste-pulse-link small { display: block; font-size: 0.75rem; }
+        .taste-pulse-link:hover { background: #fde68a; border-color: #f59e0b; }
+        .taste-pulse-link:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+        .taste-pulse-action { font-size: 0.8rem; font-weight: 700; border-right: 1px solid #d97706; padding-right: 12px; }
+        @media (max-width: 760px) {
+            .page-header { flex-wrap: wrap; gap: 16px; }
+            .header-actions { width: 100%; }
+            .taste-pulse-link { flex: 1 1 100%; justify-content: space-between; }
         }
         .header-badge {
             background: rgba(255,255,255,0.15);
@@ -746,6 +769,13 @@
             </div>
         </div>
         <div class="header-actions">
+            <a href="{% url 'survey_dashboard' %}" class="taste-pulse-link">
+                <span>
+                    <strong>نبض طعم‌ها</strong>
+                    <small>ببین کدام کترینگ محبوب‌تر است</small>
+                </span>
+                <span class="taste-pulse-action">دیدن نتایج</span>
+            </a>
             {% if is_admin %}
             <div class="header-badge">🗓 {{ today_display }}</div>
             {% endif %}
@@ -1178,7 +1208,6 @@
     <div class="reports-section">
         <div class="reports-title">گزارش‌های مدیریتی</div>
         <div class="reports-grid">
-            <a href="{% url 'survey_dashboard' %}" class="report-btn" target="_blank">📈 داشبورد نظرسنجی در یک نگاه</a>
             <a href="{% url 'admin_week_menu' %}" class="report-btn">📝 مشاهده و ویرایش منوی هفته جاری</a>
             <a href="{% url 'printable_list' %}" class="report-btn" target="_blank">🖨️ لیست تفصیلی امروز</a>
             <a href="{% url 'aggregate_report' %}" class="report-btn" target="_blank">📊 گزارش تجمیعی امروز</a>

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>جام غذای سازمان · مسابقه کترینگ‌ها</title>
+    <title>نبض طعم‌ها | نتایج نظرسنجی و رقابت کترینگ‌ها</title>
     <script src="{% url 'plotly_js' %}"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -167,7 +167,7 @@
     <div class="hero-top">
         <div>
             <span class="league">🏟️ جام غذای سازمان · {{ today_display }}</span>
-            <h1>مسابقه کترینگ‌ها</h1>
+            <h1>نبض طعم‌ها</h1>
             <div class="sub">هر رأی همکاران، یک امتیاز برای تیم محبوبشان.<br>بر اساس {{ kpi.votes }} رأی واقعی در {{ kpi.foods }} غذا و {{ kpi.caterings }} کترینگ.</div>
         </div>
         <form method="get" class="hero-actions">
@@ -392,7 +392,7 @@
 
 {% else %}
 <div class="section" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px">
-    <div class="sec-title">🏟️ جام غذای سازمان</div>
+    <h1 class="sec-title">نبض طعم‌ها</h1>
     <a href="{% url 'weekly_order' %}" style="color:#4f46e5">↩ بازگشت</a>
 </div>
 <div class="empty"><div style="font-size:3rem">🗳️</div><h3>هنوز نظری ثبت نشده است</h3>

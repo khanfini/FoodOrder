@@ -130,27 +130,46 @@ def load_weekly_menu_dict(week_number=None, year_month=None):
 
 
 # ✅ تابع جدید: دریافت کمپین فعال
-def get_active_campaign():
-    today = jdatetime.date.today()
-    today_greg = today.togregorian()
-    campaign = Campaign.objects.filter(
+def get_campaign_date_range(campaign):
+    """بازه واقعی کمپین از فایل منو؛ اگر فایل نبود، تاریخ‌های ثبت‌شده در دیتابیس."""
+    dates = get_week_dates_for_campaign(campaign)
+    if dates:
+        return dates[0], dates[-1]
+    return (
+        jdatetime.date.fromgregorian(date=campaign.start_date),
+        jdatetime.date.fromgregorian(date=campaign.end_date),
+    )
+
+
+def get_campaign_for_date(jalali_date):
+    """
+    کمپینی که روز داده‌شده در منوی آن است؛ وگرنه کمپین همان هفته شمسی (مثلاً جمعه).
+    تاریخ‌های فایل منو مرجع است، چون تاریخ‌های کمپین در دیتابیس ممکن است با فایل هم‌خوان نباشد.
+    """
+    week_start = jalali_date - timedelta(days=jalali_date.weekday())   # شنبه
+    week_end = week_start + timedelta(days=6)                          # جمعه
+    candidates = list(Campaign.objects.filter(
         is_active=True,
-        start_date__lte=today_greg,
-        end_date__gte=today_greg
-    ).select_related('catering').first()
-    return campaign
+        start_date__lte=(week_end + timedelta(days=7)).togregorian(),
+        end_date__gte=(week_start - timedelta(days=7)).togregorian(),
+    ).select_related('catering').order_by('start_date'))
+    ranges = [(campaign, get_campaign_date_range(campaign)) for campaign in candidates]
+    for campaign, (start, end) in ranges:
+        if start <= jalali_date <= end:
+            return campaign
+    for campaign, (start, end) in ranges:
+        if start <= week_end and end >= week_start:
+            return campaign
+    return None
+
+
+def get_active_campaign():
+    return get_campaign_for_date(jdatetime.date.today())
 
 
 def get_current_week_campaign():
     """کمپین هفته شمسی جاری، حتی اگر امروز جمعه باشد و بازه کمپین تمام شده باشد."""
-    today = jdatetime.date.today()
-    week_start = today - timedelta(days=today.weekday())   # شنبه
-    week_end = week_start + timedelta(days=5)              # پنجشنبه
-    return Campaign.objects.filter(
-        is_active=True,
-        start_date__lte=week_end.togregorian(),
-        end_date__gte=week_start.togregorian(),
-    ).select_related('catering').order_by('start_date').first()
+    return get_campaign_for_date(jdatetime.date.today())
 
 
 def get_campaign_menu_path(campaign):
@@ -246,12 +265,7 @@ def get_daily_menu_names(jalali_date=None):
     """نام غذاهای امروز از فایل هفته کمپین؛ در صورت نبود فایل هفتگی از منوی عمومی."""
     if jalali_date is None:
         jalali_date = jdatetime.date.today()
-    today_greg = jalali_date.togregorian()
-    campaign = Campaign.objects.filter(
-        is_active=True,
-        start_date__lte=today_greg,
-        end_date__gte=today_greg,
-    ).select_related('catering').order_by('start_date').first()
+    campaign = get_campaign_for_date(jalali_date)
     if campaign:
         menu_dict = get_campaign_menu_dict(campaign)
         if jalali_date in menu_dict:
@@ -1384,11 +1398,9 @@ def admin_week_menu(request):
 
 
 def survey_dashboard(request):
-    """داشبورد «در یک نگاه» نظرسنجی غذا و امتیاز کترینگ‌ها؛ فقط برای مدیر."""
+    """نبض طعم‌ها؛ نتایج نظرسنجی و امتیاز کترینگ‌ها برای همه کاربران واردشده."""
     if not request.user.is_authenticated:
         return redirect("login")
-    if not is_order_admin(request.user):
-        return redirect("weekly_order")
 
     from .survey_dashboard import build_dashboard
 
