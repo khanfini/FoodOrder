@@ -747,11 +747,8 @@ def build_dashboard(catering_id=None):
     leader_gap = round(teams[0]['score'] - teams[1]['score'], 1) if len(teams) > 1 else None
 
     race, lead_changes = build_race(df, team_colors)
-    podium = [None, None, None]
-    for t in teams[:3]:
-        podium[t['rank'] - 1] = t
-    # چیدمان سکو: نفر دوم، قهرمان، نفر سوم
-    podium_order = [p for p in (podium[1], podium[0], podium[2]) if p]
+    # نمایش همه کترینگ‌ها در سکوی مقایسه، به ترتیب رتبه.
+    podium_order = teams
 
     all_foods = []
     for t in teams:

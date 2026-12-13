@@ -284,6 +284,14 @@ class SurveyDashboardTests(TestCase):
         self.assertEqual(ctx['kpi']['votes'], 6)
         self.assertIn('gauges', ctx['charts'])
 
+    def test_podium_includes_all_ranked_caterings(self):
+        from .survey_dashboard import build_dashboard
+
+        with patch('appfoodorder.views.get_campaign_menu_dict', return_value=self.menu):
+            ctx = build_dashboard()
+
+        self.assertEqual(ctx['podium'], ctx['teams'])
+
     def test_dashboard_available_to_all_authenticated_users(self):
         no_department = CustomUser.objects.create_user(username='no-department')
         with patch('appfoodorder.views.get_campaign_menu_dict', return_value=self.menu):
